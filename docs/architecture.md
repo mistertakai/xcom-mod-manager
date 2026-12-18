@@ -107,7 +107,7 @@ Key types:
 
 - **`ModId`**: the name of the `.XComMod` file. Dependencies are matched by `ModId` *or* `WorkshopId`, so a hand-installed copy counts (US-02 AC4).
 - **`Manifest`**: a sorted list of `(relative path, size, file kind, BLAKE3 hash)`. Its own hash, the `ManifestHash`, identifies a `ModVersion`.
-- **`DepSource`**: where a dependency comes from: `WorkshopRequiredItem`, `HighlanderRequired`, `HighlanderIncompatible` or `ModList`.
+- **`DepSource`**: where a dependency comes from: `WorkshopRequiredItem`, `HighlanderRequired`, `HighlanderIncompatible`, `ScriptImport` (a compiled script uses another mod's package, see S9) or `ModList`.
 - **`Evidence`**: what MM knows about a mod, grouped as `Checked`, `Declared`, `Vouched` and `Experienced` (US-01 AC5). There is deliberately **no** `is_safe: bool`.
 - **`ModState`**: a set of flags, as in AML (`bitflags` crate): `Blocked`, `MissingDependencies`, `Conflict`, `UpdatePending`, `UpdateNeedsReview`, `NotInstalled`, and so on.
 
@@ -306,6 +306,7 @@ On the Steam Deck in Game Mode, Steam Input can map the controller to keyboard a
 | S6 | Which Flatpak permissions are needed, on a desktop and on the Deck? | Least privilege (NFR-08). |
 | S7 | Does a GTK4 UI work well with the Deck's controller in Game Mode? | UI choice (section 8). |
 | S8 | Which file types do real War of the Chosen mods contain? Scan the 500 most popular. | Scanner rules (Q8): avoid false alarms. |
+| S9 | Can MM read the import tables of XCOM 2's compiled `.u` packages, starting from UELib? | Dependencies proven by the code itself, and class overrides without relying on config lines. |
 
 ## 11. Suggested build order
 
@@ -316,3 +317,16 @@ On the Steam Deck in Game Mode, Steam Input can map the controller to keyboard a
 5. **Spikes S1 and S2**, then campaigns and freezing.
 6. **`mm-app`**, following the UX prototype.
 7. **`mm-lists`**, and AML import.
+
+## 12. Sources and licences
+
+MM reuses knowledge from other projects. This table records what comes from where, and on what terms. Code ported from another project keeps its copyright notice, and files based on it say what was changed.
+
+| Source | Licence | What MM takes from it |
+|---|---|---|
+| [Alternative Mod Launcher](https://github.com/X2CommunityCore/xcom2-launcher) | GPLv3 | Conflict detection, duplicate handling, `.XComMod` parsing, the settings format for AML import |
+| [Community Highlander](https://github.com/X2CommunityCore/X2WOTCCommunityHighlander) | MIT | The exact rules for required, incompatible, ignore and run-order declarations |
+| [X2ModBuildCommon](https://github.com/X2CommunityCore/X2ModBuildCommon) | MIT | How mods are built: folder layout, file encodings |
+| [UELib](https://github.com/EliotVU/Unreal-Library) | MIT | Unreal Engine package format, for reading import tables (S9) |
+| XCOM 2 War of the Chosen SDK (Firaxis) | Proprietary | **Nothing is copied.** MM is written to read the same formats the game reads. SDK files are used only as a local test reference and never go into the repository. |
+| [ModBuddy Extensions](https://github.com/SurferJay/ModBuddyExtensions) | GPLv3+ | Nothing yet. Parked until the project matures (see `todo.md`). |

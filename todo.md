@@ -13,6 +13,7 @@ See [docs/requirements.md](docs/requirements.md) and [docs/architecture.md](docs
   - Highlander config: required, incompatible, ignore declarations and run order
   - `.XComMod` `publishedfileid` and Workshop folder names, to link mod IDs and Workshop IDs
   - matching by mod ID, so hand-installed copies count
+  - imports in the compiled scripts (`.u` files), which prove a dependency (if experiment S9 succeeds)
 - US-03 ignore a wrong dependency
 - US-04 conflicts: class overrides and duplicate mod IDs
 - US-13 subscribe to missing dependencies; unsubscribe with a warning listing the mods that need it
@@ -32,10 +33,12 @@ See [docs/requirements.md](docs/requirements.md) and [docs/architecture.md](docs
 
 ## Step 0: Experiments
 
-- [ ] Highlander rules: read the Highlander source to find the exact format and checking rules for required, incompatible, ignore and run-order declarations. Find out whether the game checks them at startup.
+- [ ] Highlander rules: read the Highlander source to find the exact format and checking rules for required, incompatible, ignore and run-order declarations. Find out whether the game checks them at startup. Port the rules to Rust, keeping the MIT copyright notice.
 - [ ] S4: does connecting to Steamworks as app 268500 interfere with launching the game?
 - [ ] S3: can the web API return required items and ratings without Steam running?
-- [ ] S8: scan popular mods' file types to tune the scanner rules and avoid false alarms
+- [ ] S8: scan popular mods' file types to tune the scanner rules and avoid false alarms. Start from the folder layout ModBuddy produces: `.XComMod`, `Config/`, `Localization/`, `Script/*.u`, `Content/*.upk`, `Src/`, `ModPreview.jpg`, and `CookedPCConsole/` for mods like the Highlander.
+- [ ] S9: read the import tables of XCOM 2's compiled `.u` script packages, starting from UELib (MIT). Can we reliably list the packages a mod's scripts use, and the classes it defines and extends?
+- [ ] Install the WotC SDK on the SteamOS machine as a local test reference: the game's default config files and scripts. It must never go into the repo.
 - [ ] Write the findings into `docs/architecture.md`, and adjust this plan
 
 ## Step 1: Workspace and `mm-core`
@@ -44,6 +47,7 @@ See [docs/requirements.md](docs/requirements.md) and [docs/architecture.md](docs
 - [ ] CI: `cargo fmt`, `clippy`, tests, `cargo-deny`, `cargo-audit`
 - [ ] Domain model: `Mod`, `ModId`, `WorkshopId`, `Dependency` with its source, `ModState` flags
 - [ ] Linking mod IDs and Workshop IDs, including Workshop IDs not yet linked to a mod ID
+- [ ] "Proven by the compiled script" as a dependency source: confirms listed dependencies and reveals hidden ones (needs S9)
 - [ ] Rules for combining dependency sources (see "Decisions to make")
 - [ ] Dependency graph: resolve the whole chain, report cycles, work out which mods to switch on together
 - [ ] Ignored dependencies (US-03)
@@ -60,7 +64,12 @@ See [docs/requirements.md](docs/requirements.md) and [docs/architecture.md](docs
 ## Step 3: `mm-game`
 
 - [ ] Find Steam libraries (`libraryfolders.vdf`), the game, the Workshop folder and the Proton config folder
-- [ ] Parse `.XComMod` files and Highlander ini declarations, with size and depth limits
+- [ ] Also scan the game's own `XComGame/Mods` folder, where ModBuddy puts locally built mods. A local build and its Workshop version share a mod ID, so test the duplicate case (US-04 AC3).
+- [ ] Parse `.XComMod` files, with tests for their loose multi-line values (see AML's `ModInfo.cs`)
+- [ ] Parse Highlander ini declarations, with size and depth limits
+- [ ] Read ini and localization files as UTF-16 or UTF-8, with or without a byte-order mark
+- [ ] Optional tests against the SDK's default config files, which run only when the SDK is installed locally
+- [ ] Read the import tables of `.u` packages (if S9 succeeds); fuzz this parser like every other
 - [ ] Read and write the active mod list; back up first, write atomically, use Windows-style paths under Proton
 
 ## Step 4: `mm-steam` and `mm-store`
@@ -91,6 +100,7 @@ See [docs/requirements.md](docs/requirements.md) and [docs/architecture.md](docs
   - Contradictions between mods are shown, naming every mod involved.
   - Order of precedence: the security block, then the player's ignore, then all sources together.
   - Match the Highlander's own rules exactly, once the Step 0 experiment has confirmed them.
+  - Where does "proven by the compiled script" fit? Proposal: it confirms a dependency, and a hidden one it finds counts as a problem.
 
 ## Next milestone (after the MVP)
 
