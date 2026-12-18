@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mod Manager (MM): UX prototype</title>
+<style>
+  :root {
+    --bg: #12151a;
+    --panel: #1a1f26;
+    --panel-2: #222832;
+    --line: #2e3642;
+    --text: #e6e9ee;
+    --muted: #9aa4b2;
+    --accent: #5aa9ff;
+    --ok: #4cc38a;
+    --warn: #e8b64c;
+    --problem: #f08a4b;
+    --block: #ef5b5b;
+    --info: #8a9bff;
+    --radius: 8px;
+    font-family: system-ui, -apple-system, "Segoe UI", Cantarell, "Noto Sans", sans-serif;
+    font-size: 14px;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b0d10; color: var(--text); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .note {
+    max-width: 1280px; margin: 12px auto 8px; padding: 0 4px;
+    color: var(--muted); font-size: 13px; line-height: 1.5;
+  }
+  .note strong { color: var(--text); }
+
+  /* 1280x800: Steam Deck resolution */
+  .app {
+    width: 1280px; height: 800px; margin: 0 auto 24px;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 12px;
+    display: grid; grid-template-columns: 220px 1fr; grid-template-rows: 52px 1fr;
+    overflow: hidden; position: relative;
+  }
+
+  /* Top bar */
+  .topbar {
+    grid-column: 1 / -1; display: flex; align-items: center; gap: 16px;
+    padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--panel);
+  }
+  .brand { font-weight: 700; letter-spacing: .3px; width: 188px; }
+  .brand span { color: var(--accent); }
+  .context { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+  .context select {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px 8px; font: inherit;
+  }
+  .topbar .spacer { flex: 1; }
+  .steam-state { color: var(--muted); font-size: 13px; display: flex; gap: 6px; align-items: center; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); display: inline-block; }
+
+  /* Sidebar */
+  .sidebar {
+    background: var(--panel); border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; padding: 12px 8px; gap: 2px;
+  }
+  .nav {
+    display: flex; align-items: center; justify-content: space-between;
+    background: none; border: 0; text-align: left; padding: 10px 12px; border-radius: 6px; color: var(--muted);
+  }
+  .nav:hover { background: var(--panel-2); color: var(--text); }
+  .nav.active { background: var(--panel-2); color: var(--text); box-shadow: inset 3px 0 0 var(--accent); }
+  .count { font-size: 12px; background: var(--line); border-radius: 10px; padding: 1px 8px; color: var(--text); }
+  .count.attn { background: var(--warn); color: #1b1300; }
+  .sidebar .spacer { flex: 1; }
+
+  .launch-box {
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; background: var(--panel-2);
+  }
+  .launch-box h4 { margin: 0 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+  .launch-box .summary { font-size: 13px; line-height: 1.6; margin-bottom: 10px; }
+  .btn {
+    border: 1px solid var(--line); background: var(--panel-2); border-radius: 6px; padding: 8px 12px;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #04121f; font-weight: 600; }
+  .btn.danger { border-color: var(--block); color: var(--block); }
+  .btn.wide { width: 100%; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* Main */
+  main { overflow: hidden; display: flex; flex-direction: column; }
+  .view { display: none; height: 100%; overflow: hidden; }
+  .view.active { display: flex; }
+  .page { flex: 1; overflow: auto; padding: 20px 24px; }
+  .page h2 { margin: 0 0 4px; font-size: 20px; }
+  .page .sub { color: var(--muted); margin: 0 0 16px; }
+
+  /* Mods view */
+  .mods { flex-direction: row; }
+  .mod-list { flex: 1; display: flex; flex-direction: column; border-right: 1px solid var(--line); min-width: 0; }
+  .toolbar { display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); align-items: center; flex-wrap: wrap; }
+  .search {
+    flex: 1; min-width: 180px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px;
+    padding: 7px 10px; color: var(--text); font: inherit;
+  }
+  .chip { border: 1px solid var(--line); background: none; border-radius: 14px; padding: 4px 10px; color: var(--muted); font-size: 13px; }
+  .chip.on { border-color: var(--accent); color: var(--text); background: #1c2b3d; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    position: sticky; top: 0; background: var(--bg); text-align: left; font-weight: 600; color: var(--muted);
+    font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--line);
+  }
+  tbody td { padding: 9px 10px; border-bottom: 1px solid #20262f; vertical-align: middle; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: #171c23; }
+  tbody tr.selected { background: #1c2b3d; }
+  .table-wrap { overflow: auto; flex: 1; }
+  .mod-name { font-weight: 600; }
+  .mod-author { color: var(--muted); font-size: 12px; }
+  .badges { display: flex; gap: 4px; flex-wrap: wrap; }
+  .badge { font-size: 11px; border-radius: 4px; padding: 2px 6px; font-weight: 600; white-space: nowrap; }
+  .b-block { background: #3a1717; color: #ff9a9a; }
+  .b-problem { background: #3a2414; color: #ffb48a; }
+  .b-warn { background: #362b12; color: #f3cf7a; }
+  .b-ok { background: #13321f; color: #7fe0aa; }
+  .b-info { background: #1d2140; color: #b4beff; }
+  .b-muted { background: #252b34; color: var(--muted); }
+  .rating { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+
+  .toggle { position: relative; width: 36px; height: 20px; border-radius: 10px; border: 0; background: var(--line); padding: 0; }
+  .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: left .15s; }
+  .toggle[aria-checked="true"] { background: var(--accent); }
+  .toggle[aria-checked="true"]::after { left: 19px; background: #fff; }
+  .toggle:disabled { opacity: .35; cursor: not-allowed; }
+
+  .detail { width: 420px; display: flex; flex-direction: column; background: var(--panel); }
+  .detail-head { padding: 16px 18px 0; }
+  .detail-head h3 { margin: 0; font-size: 18px; }
+  .detail-head .by { color: var(--muted); margin: 4px 0 10px; }
+  .detail-head .by a { color: var(--accent); text-decoration: none; }
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); padding: 0 12px; }
+  .tab { background: none; border: 0; padding: 8px 10px; color: var(--muted); border-bottom: 2px solid transparent; }
+  .tab.active { color: var(--text); border-bottom-color: var(--accent); }
+  .tab-body { padding: 14px 18px; overflow: auto; flex: 1; }
+  .callout { border-radius: var(--radius); padding: 10px 12px; margin-bottom: 12px; line-height: 1.5; border: 1px solid; }
+  .callout.block { border-color: #6b2525; background: #241414; }
+  .callout.problem { border-color: #6b3d20; background: #24180f; }
+  .callout.warn { border-color: #5e4a1d; background: #221c0e; }
+  .callout.ok { border-color: #1f5236; background: #0f2017; }
+  .callout b { display: block; margin-bottom: 2px; }
+  .ev-group { margin-bottom: 14px; }
+  .ev-group h5 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
+  .ev-group h5 small { text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .ev { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; line-height: 1.4; }
+  .ev .ic { width: 16px; flex: none; text-align: center; }
+  .ic.ok { color: var(--ok); } .ic.warn { color: var(--warn); } .ic.problem { color: var(--problem); }
+  .ic.block { color: var(--block); } .ic.info { color: var(--info); } .ic.muted { color: var(--muted); }
+  .files { font-family: ui-monospace, "JetBrains Mono", Menlo, monospace; font-size: 12px; }
+  .files div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px solid #222832; }
+  .detail-actions { padding: 12px 18px; border-top: 1px solid var(--line); display: flex; gap: 8px; flex-wrap: wrap; }
+  .empty { color: var(--muted); padding: 40px 18px; text-align: center; }
+
+  /* Cards */
+  .cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .card h3 { margin: 0 0 4px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .card .meta { color: var(--muted); font-size: 13px; margin-bottom: 10px; }
+  .card ul { margin: 6px 0 12px; padding-left: 18px; line-height: 1.6; }
+  .card .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .kv { display: grid; grid-template-columns: 140px 1fr; gap: 4px 12px; font-size: 13px; margin-bottom: 12px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; }
+  .section-title { margin: 24px 0 10px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+
+  /* Diff */
+  .diff { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+  .diff-row { display: grid; grid-template-columns: 70px 1fr 110px 90px; gap: 12px; padding: 8px 14px; border-bottom: 1px solid #222832; font-size: 13px; align-items: center; }
+  .diff-row.head { color: var(--muted); font-size: 12px; font-weight: 600; }
+  .diff-row code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  .add { color: var(--ok); } .chg { color: var(--warn); } .del { color: var(--block); }
+
+  /* Modal */
+  .scrim { position: absolute; inset: 0; background: rgba(5, 7, 10, .7); display: none; align-items: center; justify-content: center; }
+  .scrim.open { display: flex; }
+  .modal { width: 640px; max-height: 680px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; }
+  .modal header { padding: 18px 20px 6px; }
+  .modal header h3 { margin: 0; font-size: 18px; }
+  .modal header p { margin: 4px 0 0; color: var(--muted); }
+  .modal .body { padding: 10px 20px; overflow: auto; }
+  .finding { display: flex; gap: 10px; padding: 10px 12px; border-radius: var(--radius); margin-bottom: 8px; background: var(--panel-2); line-height: 1.45; }
+  .finding .sev { flex: none; width: 74px; }
+  .finding small { color: var(--muted); display: block; }
+  .modal footer { padding: 14px 20px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
+  .modal footer label { display: flex; gap: 6px; align-items: center; color: var(--muted); margin-right: auto; }
+  .toast { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--panel-2); border: 1px solid var(--line); padding: 10px 16px; border-radius: 8px; display: none; }
+  .toast.show { display: block; }
+</style>
+</head>
+<body>
+
+<p class="note">
+  <strong>Mod Manager (MM): UX prototype.</strong> A clickable mockup of the proposed experience, at the Steam Deck's 1280×800 resolution.
+  All mods, authors, ratings and campaigns are <strong>made-up sample data</strong>. Nothing here talks to Steam or the game.
+  Try: select the blocked mod, switch on <em>Extended Perks</em>, open <em>Campaigns</em>, review the pending update, and press <em>Check &amp; launch</em>.
+  See <code>requirements.md</code> for the user stories (US-xx) shown here.
+</p>
+
+<div class="app" id="app">
+  <header class="topbar">
+    <div class="brand">Mod <span>Manager</span></div>
+    <div class="context">
+      <label for="ctx">Playing</label>
+      <select id="ctx">
+        <option value="ashfall">Campaign: Operation Ashfall (frozen)</option>
+        <option value="free" selected>Profile: New campaign setup</option>
+      </select>
+    </div>
+    <div class="spacer"></div>
+    <div class="steam-state"><span class="dot"></span> Steam connected · game under Proton</div>
+  </header>
+
+  <nav class="sidebar" aria-label="Main">
+    <button class="nav active" data-view="mods">Mods <span class="count" id="nav-mods">0</span></button>
+    <button class="nav" data-view="campaigns">Campaigns <span class="count">2</span></button>
+    <button class="nav" data-view="lists">Mod lists <span class="count attn">1</span></button>
+    <button class="nav" data-view="updates">Updates to review <span class="count attn">1</span></button>
+    <button class="nav" data-view="settings">Settings</button>
+    <div class="spacer"></div>
+    <div class="launch-box" aria-live="polite">
+      <h4>Current setup</h4>
+      <div class="summary" id="launch-summary"></div>
+      <button class="btn primary wide" id="launch-btn">Check &amp; launch</button>
+    </div>
+  </nav>
+
+  <main>
+    <!-- MODS -->
+    <section class="view mods active" id="view-mods">
+      <div class="mod-list">
+        <div class="toolbar">
+          <input class="search" id="search" placeholder="Search mods, authors, tags" aria-label="Search mods">
+          <button class="chip on" data-filter="all">All</button>
+          <button class="chip" data-filter="active">Active</button>
+          <button class="chip" data-filter="attention">Needs attention</button>
+          <button class="chip" data-filter="blocked">Blocked</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th style="width:56px">On</th><th>Mod</th><th>Status</th><th style="width:110px">Rating</th></tr></thead>
+            <tbody id="mod-rows"></tbody>
+          </table>
+        </div>
+      </div>
+      <aside class="detail" id="detail" aria-label="Mod details"></aside>
+    </section>
+
+    <!-- CAMPAIGNS -->
+    <section class="view" id="view-campaigns">
+      <div class="page">
+        <h2>Campaigns</h2>
+        <p class="sub">Each campaign is linked to its saves and the exact mods it was played with (US-60, US-61).</p>
+        <div class="cards">
+          <div class="card">
+            <h3>Operation Ashfall <span class="badge b-info">Frozen</span></h3>
+            <div class="meta">Legend · 41 h played · last played 3 days ago · 23 saves</div>
+            <dl class="kv">
+              <dt>Mods</dt><dd>6 mods, all from snapshots</dd>
+              <dt>Snapshot check</dt><dd><span class="ic ok">✓</span> All files match (checked 2 min ago)</dd>
+              <dt>Disk space</dt><dd>1.3 GB (840 MB shared with other campaigns)</dd>
+              <dt>Workshop changes</dt><dd>2 mods updated since freezing. <b>Not applied:</b> this campaign is protected.</dd>
+            </dl>
+            <div class="row">
+              <button class="btn primary" data-toast="Would switch to this campaign's setup and launch from its snapshots.">Continue campaign</button>
+              <button class="btn" data-toast="Would show the 2 Workshop updates and let you move this campaign to them after review.">Review newer versions</button>
+              <button class="btn" data-toast="Would ask for confirmation, then launch this campaign with live Workshop mods.">Unfreeze</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Ironman test run <span class="badge b-warn">Live</span></h3>
+            <div class="meta">Commander · 6 h played · last played 12 days ago · 4 saves</div>
+            <p style="margin:0 0 4px">Changes since you last played:</p>
+            <ul>
+              <li><span class="chg">Updated</span> Tactical Info Overlay (2 files changed, <b>not reviewed yet</b>)</li>
+              <li><span class="del">Removed from the Workshop</span> Night Ops Lighting. Its files are still installed.</li>
+              <li><span class="add">Not in this campaign</span> Extended Perks is in your current setup</li>
+            </ul>
+            <div class="row">
+              <button class="btn primary" data-toast="Would freeze the mod versions this campaign last used, then launch.">Freeze &amp; continue</button>
+              <button class="btn" data-goto="updates">Review update</button>
+              <button class="btn" data-toast="Would launch with the current Workshop versions after a pre-launch check.">Continue live</button>
+            </div>
+          </div>
+        </div>
+
+        <h3 class="section-title">Unlinked saves</h3>
+        <div class="card">
+          <div class="meta" style="margin:0">2 older saves use mods MM has never seen. <button class="btn" style="margin-left:8px" data-toast="Would read the mod list from the save headers and offer to install the missing mods.">Find their mods</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LISTS -->
+    <section class="view" id="view-lists">
+      <div class="page">
+        <h2>Mod lists</h2>
+        <p class="sub">Themed sets of mods from curators you trust. Every list is signed and checked (US-10, US-52).</p>
+        <div class="cards">
+          <div class="card">
+            <h3>QoL Essentials <span class="badge b-ok">Signature OK</span></h3>
+            <div class="meta">by curator <b>tessera</b> (trusted) · 14 mods · tested with Highlander 1.2x · updated 2 days ago</div>
+            <div class="callout warn" style="margin-bottom:10px"><b>The curator changed this list</b>Adds <i>Faster Menus</i>, removes <i>Old Camera Fix</i> ("merged into the game's patch").</div>
+            <div class="row">
+              <button class="btn primary" data-toast="Would install Faster Menus (after its security scan) and offer to remove Old Camera Fix.">Accept changes</button>
+              <button class="btn" data-toast="Would keep your copy of the list as it is.">Keep as is</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Clean UI <span class="badge b-ok">Signature OK</span></h3>
+            <div class="meta">by curator <b>halvard</b> (trusted) · 9 mods · tested with Highlander 1.2x · updated 3 weeks ago</div>
+            <div class="row"><button class="btn" data-toast="Would show the 9 mods and which of them you already have.">View mods</button></div>
+          </div>
+        </div>
+
+        <h3 class="section-title">Discover</h3>
+        <div class="cards">
+          <div class="card">
+            <h3>Pocket Squad Cosmetics <span class="badge b-block">Unsigned</span></h3>
+            <div class="meta">from a Steam Workshop collection · 22 mods · author not trusted</div>
+            <p style="margin:0 0 10px;color:var(--muted)">This list isn't signed. You can look at it, but it won't count as vouched for, and every mod in it still goes through the security scan.</p>
+            <div class="row"><button class="btn" data-toast="Would show the 22 mods with their scan results and ratings.">Look inside</button></div>
+          </div>
+          <div class="card">
+            <h3>Balance Tweaks <span class="badge b-muted">Curator not trusted yet</span></h3>
+            <div class="meta">by curator <b>oberon</b> · 11 mods · signature valid</div>
+            <div class="row"><button class="btn" data-toast="Would show the curator's key fingerprint and ask you to confirm before trusting them.">Trust curator…</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- UPDATES -->
+    <section class="view" id="view-updates">
+      <div class="page">
+        <h2>Update to review: Tactical Info Overlay</h2>
+        <p class="sub">by mvela · Workshop update from 2 days ago · new version scanned: <span class="ic ok">✓</span> no blocked files (US-51)</p>
+        <div class="callout warn"><b>New kind of file</b>This update adds a font file (<code>.ttf</code>), a type this mod didn't have before. It isn't dangerous, but it's worth knowing.</div>
+        <div class="diff">
+          <div class="diff-row head"><span>Change</span><span>File</span><span>Kind</span><span>Size</span></div>
+          <div class="diff-row"><span class="chg">Changed</span><code>Script/TacticalInfoOverlay.u</code><span>Script package</span><span>412 KB</span></div>
+          <div class="diff-row"><span class="chg">Changed</span><code>Config/XComTacticalInfo.ini</code><span>Config</span><span>3 KB</span></div>
+          <div class="diff-row"><span class="add">Added</span><code>Content/Fonts/Overlay.ttf</code><span>Font</span><span>88 KB</span></div>
+          <div class="diff-row"><span class="del">Removed</span><code>Localization/TacticalInfoOverlay.pol</code><span>Translation</span><span>2 KB</span></div>
+        </div>
+        <h3 class="section-title">Author's change notes</h3>
+        <div class="card"><div class="meta" style="margin:0">"Fixed the overlay overlapping the ability bar on 16:10 screens. Polish translation moved to a separate mod."</div></div>
+        <h3 class="section-title">Affects</h3>
+        <div class="card"><div class="meta" style="margin:0">Your current setup and <b>Ironman test run</b> (live). <b>Operation Ashfall</b> is frozen and keeps the previous version.</div></div>
+        <div class="row" style="display:flex;gap:8px;margin-top:16px">
+          <button class="btn primary" id="accept-update">Accept update</button>
+          <button class="btn" data-toast="Would keep the previous version as a snapshot and use it instead of the Workshop copy.">Stay on previous version</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="view" id="view-settings">
+      <div class="page">
+        <h2>Settings</h2>
+        <p class="sub">Only the parts that relate to security and campaigns are sketched here.</p>
+        <div class="cards">
+          <div class="card">
+            <h3>Security</h3>
+            <dl class="kv">
+              <dt>Block rules</dt><dd>Version 2026.12.1 · signed by the MM project · <span class="ic ok">✓</span> up to date</dd>
+              <dt>Blocks</dt><dd>Programs, libraries, scripts, shortcuts, executable files, links</dd>
+              <dt>Warns about</dt><dd>Archives, documents, unknown file types</dd>
+              <dt>Override</dt><dd>Not possible. Blocked mods can only be removed (see Q7).</dd>
+            </dl>
+          </div>
+          <div class="card">
+            <h3>Access</h3>
+            <dl class="kv">
+              <dt>Game</dt><dd>~/.local/share/Steam/steamapps/common/XCOM 2</dd>
+              <dt>Workshop mods</dt><dd>…/steamapps/workshop/content/268500</dd>
+              <dt>Game config</dt><dd>Proton prefix 268500</dd>
+              <dt>Home folder</dt><dd>No access (Flatpak sandbox)</dd>
+            </dl>
+          </div>
+          <div class="card">
+            <h3>Trusted curators</h3>
+            <dl class="kv">
+              <dt>tessera</dt><dd>key RWQf…9a2c · since Nov 2026</dd>
+              <dt>halvard</dt><dd>key RWTb…41e0 · since Dec 2026</dd>
+            </dl>
+          </div>
+          <div class="card">
+            <h3>Snapshots</h3>
+            <dl class="kv">
+              <dt>Storage</dt><dd>1.9 GB used · reflinks on (Btrfs)</dd>
+              <dt>Unused</dt><dd>240 MB from deleted campaigns</dd>
+            </dl>
+            <button class="btn" data-toast="Would list the unused snapshots and delete them after you confirm.">Clean up…</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Pre-launch check -->
+  <div class="scrim" id="scrim" role="dialog" aria-modal="true" aria-labelledby="check-title">
+    <div class="modal">
+      <header>
+        <h3 id="check-title">Pre-launch check</h3>
+        <p id="check-sub"></p>
+      </header>
+      <div class="body" id="check-body"></div>
+      <footer>
+        <label id="confirm-wrap"><input type="checkbox" id="confirm-problems"> I understand the problems and want to launch anyway</label>
+        <button class="btn" id="check-cancel">Back</button>
+        <button class="btn primary" id="check-launch">Launch XCOM 2: WotC</button>
+      </footer>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+</div>
+
+<script>
+// ---- Sample data (all made up) ----
+const mods = [
+  { id: "X2WOTCCommunityHighlander", name: "Community Highlander", author: "X2CommunityCore", source: "Workshop",
+    active: true, rating: { up: 9800, down: 210 }, subs: "310k", updated: "5 weeks ago",
+    deps: [], files: [["Script/X2WOTCCommunityHighlander.u","Script package","ok"],["Config/XComGame.ini","Config","ok"],["X2WOTCCommunityHighlander.XComMod","Mod info","ok"]],
+    experienced: "Used in 2 campaigns, 47 h, no crashes recorded", lists: ["QoL Essentials", "Clean UI"] },
+  { id: "BetterSquadSelect", name: "Better Squad Select", author: "ravenlark", source: "Workshop",
+    active: true, rating: { up: 4100, down: 95 }, subs: "120k", updated: "2 months ago",
+    deps: ["X2WOTCCommunityHighlander"], files: [["Script/BetterSquadSelect.u","Script package","ok"],["Content/BSS_UI.upk","Content package","ok"],["Config/XComBSS.ini","Config","ok"]],
+    experienced: "Used in 2 campaigns, 47 h", lists: ["QoL Essentials"] },
+  { id: "TacticalInfoOverlay", name: "Tactical Info Overlay", author: "mvela", source: "Workshop",
+    active: true, rating: { up: 2300, down: 140 }, subs: "64k", updated: "2 days ago", needsReview: true,
+    deps: ["X2WOTCCommunityHighlander"], files: [["Script/TacticalInfoOverlay.u","Script package","ok"],["Config/XComTacticalInfo.ini","Config","ok"],["Content/Fonts/Overlay.ttf","Font","ok"]],
+    experienced: "Used in 1 campaign, 6 h", lists: ["Clean UI"] },
+  { id: "PocketSquadCosmetics", name: "Pocket Squad Cosmetics", author: "kibo", source: "Workshop",
+    active: false, rating: { up: 610, down: 40 }, subs: "9k", updated: "1 week ago", blocked: true,
+    deps: [], files: [["Content/PSC_Heads.upk","Content package","ok"],["tools/PatchInstaller.exe","Windows program","block"],["tools/setup.sh","Shell script","block"],["Config/XComContent.ini","Config","ok"]],
+    experienced: "Never used", lists: [] },
+  { id: "ExtendedPerks", name: "Extended Perks", author: "corvid", source: "Workshop",
+    active: false, rating: { up: 1500, down: 300 }, subs: "41k", updated: "4 months ago",
+    deps: ["X2WOTCCommunityHighlander", "PerkPackCore"], files: [["Script/ExtendedPerks.u","Script package","ok"],["Config/XComClassData.ini","Config","ok"]],
+    experienced: "Never used", lists: [] },
+  { id: "SmarterTimers", name: "Smarter Timers", author: "anaïs", source: "Workshop",
+    active: true, rating: { up: 880, down: 60 }, subs: "22k", updated: "1 year ago", conflictWith: "MissionTimerTweaks",
+    deps: [], files: [["Script/SmarterTimers.u","Script package","ok"],["Config/XComEngine.ini","Config","ok"]],
+    experienced: "Used in 1 campaign, 41 h", lists: [] },
+  { id: "MissionTimerTweaks", name: "Mission Timer Tweaks", author: "hollowpoint", source: "Workshop",
+    active: true, rating: { up: 12, down: 4 }, subs: "600", updated: "3 years ago", conflictWith: "SmarterTimers",
+    deps: [], files: [["Script/MissionTimerTweaks.u","Script package","ok"],["Config/XComEngine.ini","Config","ok"]],
+    experienced: "Never used", lists: [] },
+  { id: "QuietMenus", name: "Quiet Menus", author: "unknown (hand-installed)", source: "Manual",
+    active: true, rating: null, subs: "–", updated: "–",
+    deps: [], files: [["Script/QuietMenus.u","Script package","ok"],["Docs/readme.pdf","Document","warn"],["QuietMenus.XComMod","Mod info","ok"]],
+    experienced: "Used in 1 campaign, 6 h", lists: [] },
+];
+const notInstalled = { PerkPackCore: { name: "Perk Pack Core", author: "corvid" } };
+
+let selected = "PocketSquadCosmetics";
+let filter = "all";
+let tab = "overview";
+
+const byId = id => mods.find(m => m.id === id);
+const $ = sel => document.querySelector(sel);
+
+// Votes-aware score: lower bound of the Wilson interval, as a percentage (US-14 AC2).
+function wilson(r) {
+  if (!r) return null;
+  const n = r.up + r.down; if (n === 0) return 0;
+  const z = 1.96, p = r.up / n;
+  return Math.round(100 * (p + z*z/(2*n) - z * Math.sqrt((p*(1-p) + z*z/(4*n)) / n)) / (1 + z*z/n));
+}
+
+function missingDeps(m) {
+  return m.deps.filter(d => { const dep = byId(d); return !dep || !dep.active || dep.blocked; });
+}
+function conflictActive(m) { return m.conflictWith && m.active && byId(m.conflictWith)?.active; }
+
+function statusBadges(m) {
+  const b = [];
+  if (m.blocked) b.push(["Blocked", "b-block"]);
+  if (m.active && missingDeps(m).length) b.push(["Missing dependency", "b-problem"]);
+  if (conflictActive(m)) b.push(["Conflict", "b-problem"]);
+  if (m.needsReview) b.push(["Update to review", "b-warn"]);
+  if (m.files.some(f => f[2] === "warn")) b.push(["Unknown files", "b-warn"]);
+  if (m.source === "Manual") b.push(["Hand-installed", "b-muted"]);
+  if (!b.length) b.push(["OK", "b-ok"]);
+  return b;
+}
+function needsAttention(m) { return statusBadges(m).some(([, c]) => c !== "b-ok" && c !== "b-muted"); }
+
+function renderRows() {
+  const q = $("#search").value.trim().toLowerCase();
+  const rows = mods.filter(m => {
+    if (filter === "active" && !m.active) return false;
+    if (filter === "blocked" && !m.blocked) return false;
+    if (filter === "attention" && !needsAttention(m)) return false;
+    return !q || (m.name + " " + m.author).toLowerCase().includes(q);
+  });
+  $("#mod-rows").innerHTML = rows.map(m => {
+    const score = wilson(m.rating);
+    return `<tr data-id="${m.id}" class="${m.id === selected ? "selected" : ""}">
+      <td><button class="toggle" role="switch" aria-checked="${m.active}" aria-label="Switch ${m.name} on or off"
+            data-toggle="${m.id}" ${m.blocked ? "disabled title='Blocked mods cannot be switched on'" : ""}></button></td>
+      <td><div class="mod-name">${m.name}</div><div class="mod-author">${m.author}</div></td>
+      <td><div class="badges">${statusBadges(m).map(([t, c]) => `<span class="badge ${c}">${t}</span>`).join("")}</div></td>
+      <td class="rating">${score === null ? "–" : `${score}%<br><small>${(m.rating.up + m.rating.down).toLocaleString()} votes</small>`}</td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="4" class="empty">No mods match.</td></tr>`;
+  $("#nav-mods").textContent = mods.length;
+}
+
+function ev(icon, cls, text) { return `<div class="ev"><span class="ic ${cls}">${icon}</span><span>${text}</span></div>`; }
+
+function renderDetail() {
+  const m = byId(selected);
+  if (!m) { $("#detail").innerHTML = `<div class="empty">Select a mod</div>`; return; }
+  const missing = missingDeps(m);
+  const score = wilson(m.rating);
+  let callout = "";
+  if (m.blocked) callout = `<div class="callout block"><b>Blocked: this mod contains files that could harm your system</b>
+      ${m.files.filter(f => f[2] === "block").length} files are programs or scripts. Mods don't need these to work. This mod can't be switched on (US-50).</div>`;
+  else if (m.active && missing.length) callout = `<div class="callout problem"><b>Missing dependency</b>Needs ${missing.map(d => byId(d)?.name || notInstalled[d]?.name).join(", ")}.</div>`;
+  else if (conflictActive(m)) callout = `<div class="callout problem"><b>Conflict with ${byId(m.conflictWith).name}</b>Both replace the same game class (<code>UITacticalHUD_Countdown</code>). Only one of them will work.</div>`;
+
+  let body = "";
+  if (tab === "overview") {
+    body = callout + `
+      <div class="ev-group"><h5>Checked <small>by MM</small></h5>
+        ${m.blocked ? ev("✕", "block", "Security scan: blocked files found") :
+          m.files.some(f => f[2] === "warn") ? ev("!", "warn", "Security scan: passed, with unknown file types") : ev("✓", "ok", "Security scan: passed")}
+        ${m.deps.length ? (missing.length && m.active ? ev("!", "problem", `Dependencies: ${missing.length} missing`) : ev("✓", "ok", `Dependencies: ${m.deps.length} required, all met${m.active ? "" : " when switched on"}`)) : ev("✓", "ok", "Dependencies: none")}
+        ${conflictActive(m) ? ev("!", "problem", "Conflicts: 1 class conflict") : ev("✓", "ok", "Conflicts: none found")}
+      </div>
+      <div class="ev-group"><h5>Declared <small>by the author</small></h5>
+        ${m.deps.length ? ev("•", "info", `Workshop Required Items: ${m.deps.map(d => byId(d)?.name || notInstalled[d]?.name).join(", ")}`) : ev("•", "muted", "No required items")}
+        ${m.id === "ExtendedPerks" ? ev("•", "info", "Highlander config: incompatible with <i>Old Perk System</i> (not installed)") : ""}
+      </div>
+      <div class="ev-group"><h5>Vouched <small>by others</small></h5>
+        ${m.lists.length ? ev("✓", "ok", `On trusted lists: ${m.lists.join(", ")}`) : ev("•", "muted", "Not on any list you trust")}
+        ${score === null ? ev("•", "muted", "No Workshop rating (hand-installed)") :
+          ev("★", score >= 80 ? "ok" : score >= 50 ? "warn" : "problem", `Steam rating ${score}% (${(m.rating.up + m.rating.down).toLocaleString()} votes) · ${m.subs} subscribers · updated ${m.updated}`)}
+        ${score !== null && score < 50 ? ev("!", "warn", "Few votes: the rating says little yet") : ""}
+      </div>
+      <div class="ev-group"><h5>Experienced <small>by you</small></h5>${ev("•", "info", m.experienced)}</div>
+      <p style="color:var(--muted);font-size:12px">MM shows evidence, never a "safe" label. A good rating never overrides a block.</p>`;
+  } else if (tab === "files") {
+    body = `<p style="margin-top:0;color:var(--muted)">Every file, identified by its content (not its name). Manifest hash <code>b3:7f1c…e02a</code>.</p>
+      <div class="files">${m.files.map(([p, k, s]) => `<div><span>${p}</span><span class="${s === "block" ? "del" : s === "warn" ? "chg" : "add"}">${k}${s === "block" ? " · blocked" : s === "warn" ? " · warning" : ""}</span></div>`).join("")}</div>`;
+  } else if (tab === "deps") {
+    const req = m.deps.map(d => { const x = byId(d); return x ? ev(x.active ? "✓" : "!", x.active ? "ok" : "problem", `${x.name} ${x.active ? "(on)" : "(off)"}`) : ev("✕", "problem", `${notInstalled[d].name}: not installed <button class="btn" style="padding:2px 8px;margin-left:6px" data-toast="Would subscribe after showing its scan result and size.">Get it</button>`); }).join("");
+    const needed = mods.filter(x => x.deps.includes(m.id));
+    body = `<div class="ev-group"><h5>Needs</h5>${req || ev("•", "muted", "Nothing")}</div>
+      <div class="ev-group"><h5>Needed by</h5>${needed.map(x => ev("•", "info", x.name)).join("") || ev("•", "muted", "No other mod")}</div>
+      ${m.deps.length ? `<p style="color:var(--muted);font-size:12px">You can mark a dependency as "not needed" for this mod if the author listed it by mistake (US-03).</p>` : ""}`;
+  } else {
+    body = `<div class="ev-group"><h5>Author</h5>${ev("•", "info", `${m.author} · <a href="#" style="color:var(--accent)">Workshop profile</a> · 3 other mods installed`)}</div>
+      <div class="ev-group"><h5>Give feedback</h5>
+        <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-start">
+          <button class="btn" data-toast="Would open the Workshop comments page in Steam.">Open Workshop comments</button>
+          <button class="btn" data-toast="Would open the Workshop page so you can rate the mod.">Rate on the Workshop</button>
+          <button class="btn" data-toast="Would prepare a bug report with your setup, MM version and the relevant log excerpt, for you to review before anything is sent.">Prepare bug report…</button>
+        </div></div>
+      <p style="color:var(--muted);font-size:12px">Nothing is sent without your action (US-21 AC3).</p>`;
+  }
+
+  const actions = m.blocked
+    ? `<button class="btn danger" data-toast="Would unsubscribe and delete the mod's files after you confirm (US-50 AC7).">Remove mod…</button>`
+    : `<button class="btn" data-toast="Would show the mods that need this one, then unsubscribe after you confirm.">Unsubscribe…</button>
+       <button class="btn" data-toast="Would open this mod's config files in the editor.">Edit settings</button>`;
+
+  $("#detail").innerHTML = `
+    <div class="detail-head"><h3>${m.name}</h3>
+      <div class="by">by <a href="#">${m.author}</a> · ${m.source === "Manual" ? "hand-installed" : "Steam Workshop"}</div></div>
+    <div class="tabs" role="tablist">
+      ${[["overview","Overview"],["files","Files"],["deps","Dependencies"],["feedback","Author & feedback"]].map(([k, t]) =>
+        `<button class="tab ${tab === k ? "active" : ""}" role="tab" aria-selected="${tab === k}" data-tab="${k}">${t}</button>`).join("")}
+    </div>
+    <div class="tab-body">${body}</div>
+    <div class="detail-actions">${actions}</div>`;
+}
+
+// ---- Pre-launch check (mirrors mm-core's check(): blocker / problem / warning / info) ----
+function findings() {
+  const f = [];
+  const active = mods.filter(m => m.active);
+  active.filter(m => m.blocked).forEach(m => f.push(["Blocker", "b-block", `${m.name} is blocked`, "It contains programs or scripts. Remove it to launch."]));
+  active.forEach(m => missingDeps(m).forEach(d => f.push(["Problem", "b-problem", `${m.name} needs ${byId(d)?.name || notInstalled[d].name}`,
+    byId(d) ? "It is installed but switched off." : "It isn't installed. You can get it from the mod's Dependencies tab."])));
+  const seen = new Set();
+  active.filter(conflictActive).forEach(m => { const k = [m.id, m.conflictWith].sort().join(); if (!seen.has(k)) { seen.add(k);
+    f.push(["Problem", "b-problem", `${m.name} conflicts with ${byId(m.conflictWith).name}`, "Both replace UITacticalHUD_Countdown. Switch one off."]); } });
+  active.filter(m => m.needsReview).forEach(m => f.push(["Warning", "b-warn", `${m.name} has an update you haven't reviewed`, "It passed the security scan. 2 files changed, 1 added."]));
+  active.filter(m => m.files.some(x => x[2] === "warn")).forEach(m => f.push(["Warning", "b-warn", `${m.name} contains a file of unknown type`, "Docs/readme.pdf: not used by the game."]));
+  f.push(["Info", "b-info", "Ini files will be backed up before launch", "XComModOptions.ini and XComEngine.ini."]);
+  return f;
+}
+
+function renderLaunchSummary() {
+  const f = findings();
+  const n = s => f.filter(x => x[0] === s).length;
+  const active = mods.filter(m => m.active).length;
+  $("#launch-summary").innerHTML =
+    `${active} mods on<br>` +
+    (n("Blocker") ? `<span class="ic block">✕</span> ${n("Blocker")} blocked<br>` : "") +
+    (n("Problem") ? `<span class="ic problem">!</span> ${n("Problem")} problem${n("Problem") > 1 ? "s" : ""}<br>` : "") +
+    (n("Warning") ? `<span class="ic warn">!</span> ${n("Warning")} warning${n("Warning") > 1 ? "s" : ""}` : "") +
+    (!n("Blocker") && !n("Problem") && !n("Warning") ? `<span class="ic ok">✓</span> Ready` : "");
+}
+
+function openCheck() {
+  const f = findings();
+  const blockers = f.some(x => x[0] === "Blocker"), problems = f.some(x => x[0] === "Problem");
+  $("#check-sub").textContent = blockers ? "This setup can't be launched until the blocked mod is removed."
+    : problems ? "There are problems. You can launch only after confirming." : "Everything checked. Ready to launch.";
+  $("#check-body").innerHTML = f.map(([s, c, t, d]) =>
+    `<div class="finding"><span class="sev"><span class="badge ${c}">${s}</span></span><div>${t}<small>${d}</small></div></div>`).join("");
+  $("#confirm-wrap").style.visibility = problems && !blockers ? "visible" : "hidden";
+  $("#confirm-problems").checked = false;
+  const btn = $("#check-launch");
+  btn.disabled = blockers || problems;
+  btn.textContent = blockers ? "Can't launch: blocked mod" : "Launch XCOM 2: WotC";
+  $("#scrim").classList.add("open");
+  btn.focus();
+}
+
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), 3800);
+}
+
+function showView(v) {
+  document.querySelectorAll(".nav").forEach(n => n.classList.toggle("active", n.dataset.view === v));
+  document.querySelectorAll(".view").forEach(s => s.classList.toggle("active", s.id === "view-" + v));
+}
+
+function refresh() { renderRows(); renderDetail(); renderLaunchSummary(); }
+
+// ---- Events ----
+document.addEventListener("click", e => {
+  const el = e.target.closest("button, tr[data-id]");
+  if (!el) return;
+  if (el.dataset.toggle) {
+    const m = byId(el.dataset.toggle);
+    if (!m.active && m.deps.length) {
+      const off = m.deps.filter(d => byId(d) && !byId(d).active);
+      const absent = m.deps.filter(d => !byId(d));
+      off.forEach(d => byId(d).active = true);
+      if (off.length || absent.length) toast(`Switched on ${m.name}` + (off.length ? ` and ${off.map(d => byId(d).name).join(", ")}` : "") +
+        (absent.length ? `. ${absent.map(d => notInstalled[d].name).join(", ")} isn't installed yet (US-02).` : ""));
+    }
+    m.active = !m.active; selected = m.id; refresh(); e.stopPropagation(); return;
+  }
+  if (el.dataset.id) { selected = el.dataset.id; renderRows(); renderDetail(); return; }
+  if (el.dataset.view) { showView(el.dataset.view); return; }
+  if (el.dataset.goto) { showView(el.dataset.goto); return; }
+  if (el.dataset.filter) { filter = el.dataset.filter; document.querySelectorAll(".chip").forEach(c => c.classList.toggle("on", c === el)); renderRows(); return; }
+  if (el.dataset.tab) { tab = el.dataset.tab; renderDetail(); return; }
+  if (el.dataset.toast) { e.preventDefault(); toast(el.dataset.toast); return; }
+  if (el.id === "launch-btn") openCheck();
+  if (el.id === "check-cancel") $("#scrim").classList.remove("open");
+  if (el.id === "check-launch") { $("#scrim").classList.remove("open"); toast("Would back up the ini files, write the active mod list and launch through Steam."); }
+  if (el.id === "accept-update") { byId("TacticalInfoOverlay").needsReview = false; refresh(); toast("Update accepted for the current setup and live campaigns. Operation Ashfall stays frozen."); showView("mods"); }
+});
+$("#confirm-problems").addEventListener("change", e => { $("#check-launch").disabled = !e.target.checked; });
+$("#search").addEventListener("input", renderRows);
+$("#ctx").addEventListener("change", e => toast(e.target.value === "ashfall"
+  ? "Would switch to Operation Ashfall's frozen setup (6 mods from snapshots)." : "Back to your free setup."));
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("#scrim").classList.remove("open"); });
+
+refresh();
+</script>
+</body>
+</html>
