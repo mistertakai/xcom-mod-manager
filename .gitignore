@@ -1,0 +1,69 @@
+# --- OS files ---
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+*~
+.directory
+.Trash-*
+.nfs*
+
+# --- Editors / IDEs ---
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+.idea/
+*.iml
+*.swp
+*.swo
+*.sublime-workspace
+.vs/
+*.user
+*.suo
+
+# --- Build output ---
+bin/
+obj/
+build/
+dist/
+out/
+target/
+publish/
+*.AppImage
+*.flatpak
+
+# --- .NET ---
+*.nupkg
+*.snupkg
+packages/
+project.lock.json
+TestResults/
+*.trx
+*.coverage
+coverage*.json
+coverage*.xml
+
+# --- Logs, temp, caches ---
+*.log
+logs/
+tmp/
+temp/
+.cache/
+
+# --- Local configuration / secrets ---
+.env
+.env.*
+!.env.example
+*.local.json
+.claude/settings.local.json
+
+# --- Local test data (game installs, mod folders, user settings) ---
+# Never commit Steam workshop content, game files or personal AML settings.
+testdata/local/
+settings.json.bak
+*.ini.bak
