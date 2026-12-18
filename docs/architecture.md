@@ -329,4 +329,3 @@ MM reuses knowledge from other projects. This table records what comes from wher
 | [X2ModBuildCommon](https://github.com/X2CommunityCore/X2ModBuildCommon) | MIT | How mods are built: folder layout, file encodings |
 | [UELib](https://github.com/EliotVU/Unreal-Library) | MIT | Unreal Engine package format, for reading import tables (S9) |
 | XCOM 2 War of the Chosen SDK (Firaxis) | Proprietary | **Nothing is copied.** MM is written to read the same formats the game reads. SDK files are used only as a local test reference and never go into the repository. |
-| [ModBuddy Extensions](https://github.com/SurferJay/ModBuddyExtensions) | GPLv3+ | Nothing yet. Parked until the project matures (see `todo.md`). |

@@ -107,7 +107,3 @@ See [docs/requirements.md](docs/requirements.md) and [docs/architecture.md](docs
 - [ ] GTK4 GUI following `docs/ux-prototype.html`
 - [ ] Campaigns and freezing (US-60, US-61), update review (US-51)
 - [ ] Signed mod lists (US-10, US-52)
-
-## Revisit later
-
-- [ ] [SurferJay/ModBuddyExtensions](https://github.com/SurferJay/ModBuddyExtensions): its Config Colouring documents which ini lines the game skips or misreads. Possibly useful for MM's ini parser and tests. Too new to rely on (created 2026-12-07); check again once it has matured.
