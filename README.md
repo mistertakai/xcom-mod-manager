@@ -19,7 +19,9 @@ XCOM, XCOM 2 and War of the Chosen are trademarks of Take-Two Interactive Softwa
 
 ## Goals
 
-- A safe, working setup: dependencies resolved through the whole chain, conflicts detected, and a check before launch
+- Security first: mods containing programs, scripts or links outside their folder are blocked, and every update is checked
+- Campaigns tied to their saves, and frozen so Workshop updates can't break them
+- A working setup: dependencies resolved through the whole chain, conflicts detected, and a check before launch
 - Themed mod lists that players can subscribe to (UI, quality of life, …)
 - Clear credit to mod authors, and easy ways to give them feedback
 - Profiles, mod settings editing, and launching through Steam, including on the Steam Deck

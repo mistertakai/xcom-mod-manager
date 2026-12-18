@@ -33,12 +33,70 @@ These requirements are written from the player's point of view. They describe wh
 | **Mod list** | A named, shareable set of mods with a theme, such as "UI improvements" or "Quality of life fixes". |
 | **Profile** | The player's own saved selection of active mods, for example one per campaign. |
 | **Setup** | The mods that are switched on when the game is launched. |
+| **Mod version** | One exact state of a mod's files, identified by a hash of every file in it (its **file manifest**). |
+| **Blocked mod** | A mod that failed MM's security check. It can't be switched on or launched. |
+| **Campaign** | One playthrough, made up of its save files and the setup it was played with. |
+| **Frozen campaign** | A campaign whose mods are kept as fixed local copies (**snapshots**), so Workshop updates can't change them. |
 
 ## 4. User stories
 
 Each story has an ID, the story itself, and acceptance criteria (AC) that make it testable.
 
-### 4.1 A safe and working setup
+Sections are in priority order. **Security comes first.** Workshop mods are files from strangers placed on my Linux system. Under Proton, Windows programs can see my whole home folder, so a harmful file in a mod folder is an open door.
+
+### 4.1 Security
+
+**US-50: Block unsafe mods.**
+As a player, I want MM to block any mod that contains files that could harm my system, so I can't switch it on or launch it, even by accident.
+
+- AC1: Before a mod can be switched on for the first time, and again after every change to its files, MM checks every file in its folder.
+- AC2: MM **blocks** the mod if it finds any of the following:
+  - Programs or libraries: Windows (PE), Linux (ELF) or macOS (Mach-O) binaries, detected from the file's content, not just its extension.
+  - Scripts and launchers: shell, batch, PowerShell, Python and similar scripts, `.desktop` files, Windows shortcuts and installers.
+  - Files with the executable bit set.
+  - Symbolic or hard links, or any path that points outside the mod's own folder.
+- AC3: MM **warns** about, but does not block, files of types the game doesn't use: archives, documents and unknown formats. Known mod file types pass: `.XComMod`, `.u`, `.upk`, `.umap`, ini and localisation files, images, audio and video.
+- AC4: A blocked mod shows the exact files that caused the block, and why.
+- AC5: If a mod that is already switched on becomes blocked, for example after a Workshop update, MM switches it off and refuses to launch any setup that contains it. MM tells me which campaigns are affected.
+- AC6: MM itself never runs, opens or executes any file from a mod folder.
+- AC7: Removing a blocked mod is one action: unsubscribe and delete its files, after I confirm.
+- AC8: There is no general "launch anyway" for blocked mods. See open question Q7 about exceptions for false alarms.
+
+**US-51: See what changed in an update.**
+As a player, I want to see which files an update added, changed or removed before the updated mod goes into my game, so that an update from a hijacked author account can't slip in silently.
+
+- AC1: MM keeps the file manifest of every mod version I have used.
+- AC2: When a mod changes, MM compares the new manifest with the previous one and lists added, changed and removed files.
+- AC3: An update that adds blocked files is blocked (US-50). An update that adds new kinds of files is flagged for my review.
+
+**US-52: Trusted mod lists.**
+As a player, I want to be sure a mod list really comes from the curator it claims to come from, and that nobody changed it on the way.
+
+- AC1: MM checks that each mod list is signed by its curator, and refuses lists that are unsigned or fail the check.
+- AC2: I decide which curators I trust, and I can remove a curator at any time.
+- AC3: A mod list can't make MM read or write anything outside the game folder, the mod folders and MM's own data.
+
+### 4.2 Campaigns
+
+**US-60: Tie my saves to their setup.**
+As a player, I want each campaign linked to the exact mods it was played with, so I never load a save with the wrong mods.
+
+- AC1: MM finds my campaigns in the save files and shows which mods each one uses.
+- AC2: Before I continue a campaign, MM compares its mods with my current setup and shows any difference: missing, extra, updated or blocked mods.
+- AC3: I can switch to a campaign's setup in one action.
+- AC4: MM tells me what changed since I last played that campaign. For example: "3 mods updated, 1 removed from the Workshop".
+
+**US-61: Freeze a campaign.**
+As a player, I want to freeze a campaign, so that no Workshop update, removal or author change can affect it until I finish it.
+
+- AC1: Freezing copies the campaign's mod versions into local snapshots, and MM launches that campaign from the snapshots.
+- AC2: Snapshots of the same mod version are stored only once, even when several campaigns use them.
+- AC3: MM checks each snapshot against its file manifest before every launch, and refuses to launch if any file was changed.
+- AC4: A frozen campaign keeps working when a mod is updated, removed from the Workshop or unsubscribed.
+- AC5: I can unfreeze a campaign, or move it to newer mod versions after reviewing what changed (US-51).
+- AC6: MM shows how much disk space snapshots use, and removes snapshots no campaign uses any more, after I confirm.
+
+### 4.3 A working setup
 
 **US-01: Only working mods.**
 As a player, I want to use only mods that are tested and safe, with all their dependencies met, so that my campaign doesn't crash or break.
@@ -46,8 +104,13 @@ As a player, I want to use only mods that are tested and safe, with all their de
 - AC1: Before launch, MM checks the setup and shows its result as **OK**, **warnings** or **problems**.
 - AC2: A mod whose dependencies are missing, switched off or not installed counts as a problem. MM names the mods that are missing.
 - AC3: Dependencies of dependencies are checked too, however deep the chain goes.
-- AC4: I can launch with problems only after I explicitly confirm. I can't do it by accident.
-- AC5: MM shows how much it knows about each mod's safety, for example "on a curated list", "conflict reported" or "unknown". See open question Q1.
+- AC4: Blocked mods (US-50) always stop the launch. For other problems I can launch only after I explicitly confirm. I can't do it by accident.
+- AC5: For each mod, MM shows the evidence it has, grouped by where it comes from. MM never labels a mod as "safe".
+  - **Checked** by MM: security check, dependencies, conflicts.
+  - **Declared** by the author: Workshop Required Items, and the requirements and incompatibilities a mod declares in its Community Highlander config.
+  - **Vouched** for by others: curated lists I trust, and Steam ratings (US-14).
+  - **Experienced** by me: the campaigns I've used it in, and for how long.
+- AC6: MM also checks the requirements and incompatibilities that mods declare in their Community Highlander config.
 
 **US-02: Dependencies handled for me.**
 As a player, when I switch on a mod, I want its dependencies switched on as well, so I don't have to hunt for them.
@@ -77,7 +140,7 @@ As a player, I want to see which mods have updates pending, or have changed sinc
 - AC2: I can read the mod's change notes before launching.
 - AC3: MM warns me if a mod in my setup has been removed from the Workshop or hidden by its author.
 
-### 4.2 Finding and getting mods
+### 4.4 Finding and getting mods
 
 **US-10: Subscribe to themed mod lists.**
 As a player, I want to subscribe to mod lists about one aspect of the game, such as UI, quality of life, balance or cosmetics (Pokemon, if someone made that), so I get a tested set without choosing each mod myself.
@@ -108,7 +171,15 @@ As a player, I want to unsubscribe from or delete a mod and know exactly what th
 - AC2: Delete removes the files as well, after I confirm.
 - AC3: Before removing, MM shows which of my other mods need this one.
 
-### 4.3 Authors and feedback
+**US-14: Steam ratings.**
+As a player, I want to see what other players think of a mod on the Steam Workshop, to help me decide whether to use it.
+
+- AC1: For each Workshop mod, MM shows its rating (votes up and down), number of subscribers and when it was last updated.
+- AC2: MM shows ratings in a way that accounts for the number of votes, so a mod with 3 votes doesn't look better than one with 3,000.
+- AC3: MM shows ratings as information about quality only. A good rating never overrides a block, and never counts as proof that a mod is secure.
+- AC4: I can sort and filter mods by rating.
+
+### 4.5 Authors and feedback
 
 **US-20: Know who made a mod.**
 As a player, I want to see who wrote each mod, so I know whose work I'm using and can find more of it.
@@ -126,7 +197,7 @@ As a player, I want an easy way to give feedback to a mod's author, such as a bu
 **US-22: Credit curators.**
 As a player, I want to see who curated a mod list and be able to give them feedback too.
 
-### 4.4 Organising and playing
+### 4.6 Organising and playing
 
 **US-30: Profiles.**
 As a player, I want to save and switch between setups, for example one per campaign, so I can come back to a campaign with exactly the mods it started with.
@@ -151,7 +222,7 @@ As a player, I want to sort, filter, tag and annotate my mods, so I can find my 
 **US-33: Edit mod settings.**
 As a player, I want to view and change a mod's configuration files from MM, and reset them to their defaults.
 
-### 4.5 Moving to MM
+### 4.7 Moving to MM
 
 **US-40: Import from AML.**
 As a player coming from AML on Windows, I want to import my AML settings (categories, notes, ignored dependencies and profiles), so I don't have to start again.
@@ -167,14 +238,23 @@ As a player coming from AML on Windows, I want to import my AML settings (catego
 | NFR-05 | **Recoverable**: MM backs up the game's ini files before changing them, and I can restore them. |
 | NFR-06 | **Offline**: when Steam or the network is unavailable, I can still manage and launch the mods I already have. |
 | NFR-07 | **Open**: MM is licensed under GPLv3. |
+| NFR-08 | **Least privilege**: MM asks for only the access it needs: the game folder, the mod folders and its own data. When packaged as a Flatpak, its permissions are limited to those folders. |
+| NFR-09 | **Untrusted input**: MM treats every mod file, mod list, Workshop response and save file as untrusted. Malformed or hostile input never makes it crash, hang, or read or write outside the allowed folders. |
+| NFR-10 | **Integrity**: MM's own data, including snapshots, file manifests and the list of trusted curators, is protected against silent changes. Any change outside MM is detected before the data is used. |
+| NFR-11 | **Security updates**: the rules MM uses to block files can be updated without a full new release of MM. |
 
 ## 6. Open questions
 
 | ID | Question |
 |---|---|
-| Q1 | **What does "tested and safe" mean?** MM can check dependencies and conflicts on its own, but it can't decide whether a mod is safe. Options: curated lists, community reports of conflicts, Workshop ratings, or a known-incompatible list maintained by the community. Who keeps that data, and where does it live? |
+| Q1 | **Community incompatibility reports.** Besides curated lists and Steam ratings, should players be able to share reports such as "A and B crash together"? That needs a server and moderation. |
 | Q2 | **Where do mod lists come from?** Possible sources: Steam Workshop Collections (check whether they still work for XCOM 2), a file format of MM's own hosted in a git repository, or both. Who can curate, and how are lists reviewed? |
 | Q3 | **Native game or Proton?** The native Linux version of the game and the Proton version keep their config files in different places. Support one or both? |
 | Q4 | **How does MM talk to Steam?** The Steamworks library (needs Steam running, can subscribe and unsubscribe) or Steam's public web API (read-only)? |
 | Q5 | **Feedback channel.** Is linking to the Workshop page enough, or should MM support other channels such as GitHub issues or Discord? |
-| Q6 | **Mod load order.** Does run order matter for War of the Chosen mods, and should MM manage it? |
+| Q6 | **Mod load order.** Does run order matter for War of the Chosen mods, and should MM manage it? The Community Highlander's run-order config may already cover this. |
+| Q7 | **False alarms.** Can a block ever be lifted? One option: a per-file exception tied to that file's exact hash, which ends as soon as the file changes. Or never, and the player has to remove the file themselves? |
+| Q8 | **Which files does the game really use?** The list of allowed file types (US-50 AC3) has to be checked against real mods, so normal mods aren't blocked or warned about. |
+| Q9 | **Proton isolation.** Under Proton, Windows programs can see the whole home folder. Should MM help limit this, for example by running the game with a restricted prefix or sandbox? Is that possible without breaking the game? |
+| Q10 | **Save file format.** Do XCOM 2 save files record which mods they used, and in a form MM can read reliably? US-60 depends on this. |
+| Q11 | **Steam ratings source.** Rating data is available through Steamworks. Check whether the public web API also provides it without an API key, for use when Steam isn't running. |
